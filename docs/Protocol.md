@@ -13,7 +13,7 @@ Accounts are phone numbers as digits (`"15551234567"`). Chats and senders are JI
 | Field | Type | |
 |---|---|---|
 | `databasePath` | string | Required. Created if missing |
-| `deviceName` | string | Shown under Linked Devices. Default `XPCWhatsMeowService` |
+| `deviceName` | string | Shown under Linked Devices; WhatsApp gets it as the operating system's name, with this Mac's macOS version. Default `XPCWhatsMeowService` |
 | `fullHistory` | bool | Full history sync when linking. Default `true` |
 | `historyDays` | number | With `fullHistory`. Default `365` |
 
