@@ -34,7 +34,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
+	"strings"
 	"sync"
+	"syscall"
 	"unsafe"
 
 	"go.mau.fi/whatsmeow/proto/waCompanionReg"
@@ -293,6 +296,26 @@ func (b *bridge) shutdown() {
 	}
 }
 
+// parseOSVersion reads a macOS version such as "15.6.1" or "27.2"; parts that are missing are
+// zero. One it cannot read becomes 14.0.0, the oldest macOS this library runs on, rather than
+// a version no Mac has.
+func parseOSVersion(release string) [3]uint32 {
+	oldest := [3]uint32{14, 0, 0}
+	var version [3]uint32
+	parts := strings.Split(strings.TrimSpace(release), ".")
+	if len(parts) > len(version) {
+		return oldest
+	}
+	for i, part := range parts {
+		n, err := strconv.ParseUint(part, 10, 32)
+		if err != nil {
+			return oldest
+		}
+		version[i] = uint32(n)
+	}
+	return version
+}
+
 // configureDeviceProps sets what the phone shows under Linked Devices and how much
 // history a newly linked device asks for. By default that is a full sync of the last year,
 // so a freshly linked account has something to read.
@@ -301,7 +324,9 @@ func configureDeviceProps(options startOptions) {
 	if name == "" {
 		name = "XPCWhatsMeowService"
 	}
-	store.SetOSInfo(name, [3]uint32{1, 0, 0})
+	// The version goes to WhatsApp on every connection, not only when linking.
+	release, _ := syscall.Sysctl("kern.osproductversion")
+	store.SetOSInfo(name, parseOSVersion(release))
 	store.DeviceProps.PlatformType = waCompanionReg.DeviceProps_DESKTOP.Enum()
 	full := options.FullHistory == nil || *options.FullHistory
 	store.DeviceProps.RequireFullSync = proto.Bool(full)
