@@ -121,7 +121,7 @@ public struct WhatsMeowGroup: Codable, Sendable, Equatable {
     public var isAnnounce: Bool
     public var isLocked: Bool
     public var participantCount: Int
-    /// Only from `groupInfo`; `groups` leaves it out.
+    /// From `groupInfo`, and from `groups` when asked for.
     public var participants: [Participant]?
 
     public struct Participant: Codable, Sendable, Equatable {
@@ -201,7 +201,10 @@ public struct WhatsMeowOutgoingFile: Codable, Sendable, Equatable {
 /// One answer from `resolve`.
 public struct WhatsMeowLookup: Codable, Sendable, Equatable {
     public var query: String
+    /// May be a LID: WhatsApp answers lookups with one.
     public var jid: String
+    /// The number's own JID, where WhatsApp gave it.
+    public var phone: String?
     public var isOnWhatsApp: Bool
 }
 

@@ -341,11 +341,54 @@ func (b *bridge) handleEvent(acct *account, evt any) {
 		b.emit(map[string]any{"type": "contacts_changed", "account": id})
 	case *events.JoinedGroup:
 		b.emit(chatsEvent{Type: "chats", Account: id, Chats: []chatInfo{{JID: e.JID.String(), Name: e.Name, IsGroup: true}}})
+		b.emit(joinedGroupMembers(id, e, acct.phoneFor(ctx)))
 	case *events.GroupInfo:
 		if e.Name != nil {
 			b.emit(chatsEvent{Type: "chats", Account: id, Chats: []chatInfo{{JID: e.JID.String(), Name: e.Name.Name, IsGroup: true}}})
 		}
+		if change := changedGroupMembers(id, e, acct.phoneFor(ctx)); change != nil {
+			b.emit(*change)
+		}
 	}
+}
+
+// groupMembersEvent says who is in a group. Complete replaces what was known; otherwise
+// Joined and Left change it.
+type groupMembersEvent struct {
+	Type     string        `json:"type"`
+	Account  string        `json:"account"`
+	Group    string        `json:"group"`
+	Complete bool          `json:"complete"`
+	Joined   []participant `json:"joined"`
+	Left     []participant `json:"left"`
+}
+
+func joinedGroupMembers(id string, e *events.JoinedGroup, phoneFor func(types.JID) types.JID) groupMembersEvent {
+	out := groupMembersEvent{Type: "group_members", Account: id, Group: e.JID.String(), Complete: true, Joined: []participant{}, Left: []participant{}}
+	for _, p := range e.Participants {
+		out.Joined = append(out.Joined, describeParticipant(p, phoneFor))
+	}
+	return out
+}
+
+// changedGroupMembers is nil when nobody joined or left.
+func changedGroupMembers(id string, e *events.GroupInfo, phoneFor func(types.JID) types.JID) *groupMembersEvent {
+	if len(e.Join) == 0 && len(e.Leave) == 0 {
+		return nil
+	}
+	out := groupMembersEvent{Type: "group_members", Account: id, Group: e.JID.String(), Joined: []participant{}, Left: []participant{}}
+	for _, jid := range e.Join {
+		out.Joined = append(out.Joined, describeParticipant(types.GroupParticipant{JID: jid}, phoneFor))
+	}
+	for _, jid := range e.Leave {
+		out.Left = append(out.Left, describeParticipant(types.GroupParticipant{JID: jid}, phoneFor))
+	}
+	return &out
+}
+
+// phoneFor answers a LID's phone-number JID from whatsmeow's store, or the LID itself.
+func (a *account) phoneFor(ctx context.Context) func(types.JID) types.JID {
+	return func(lid types.JID) types.JID { return pnFor(ctx, a.client, lid, types.EmptyJID) }
 }
 
 // MARK: - Logging
