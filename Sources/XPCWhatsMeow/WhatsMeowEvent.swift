@@ -18,6 +18,9 @@ public enum WhatsMeowEvent: Sendable, Equatable {
     /// Chat names and flags. From history sync these carry unread counts; they arrive after
     /// the messages they count.
     case chats(account: String, chats: [WhatsMeowChat])
+    /// Who is in a group. `complete` lists everyone in `joined` and replaces what was known (the
+    /// account just joined or was added); otherwise `joined` and `left` are what changed.
+    case groupMembers(account: String, group: String, complete: Bool, joined: [WhatsMeowGroup.Participant], left: [WhatsMeowGroup.Participant])
     /// Delivery or read receipts. From others (`fromMe == false`) they advance the status of
     /// the user's messages: "" delivered, "read", "played". With `fromMe`, another of the
     /// user's devices read incoming messages ("read-self", "played-self").
@@ -60,6 +63,9 @@ public enum WhatsMeowEvent: Sendable, Equatable {
         case "chats":
             let e = try decoder.decode(Chats.self, from: data)
             self = .chats(account: e.account, chats: e.chats)
+        case "group_members":
+            let e = try decoder.decode(GroupMembers.self, from: data)
+            self = .groupMembers(account: e.account, group: e.group, complete: e.complete, joined: e.joined, left: e.left)
         case "receipt":
             let e = try decoder.decode(Receipt.self, from: data)
             self = .receipt(account: e.account, chat: e.chat, ids: e.ids ?? [], receiptType: e.receiptType, fromMe: e.fromMe)
@@ -88,6 +94,13 @@ public enum WhatsMeowEvent: Sendable, Equatable {
     }
     private struct Messages: Decodable { let account: String; let source: String; let messages: [WhatsMeowMessage] }
     private struct Chats: Decodable { let account: String; let chats: [WhatsMeowChat] }
+    private struct GroupMembers: Decodable {
+        let account: String
+        let group: String
+        let complete: Bool
+        let joined: [WhatsMeowGroup.Participant]
+        let left: [WhatsMeowGroup.Participant]
+    }
     private struct Receipt: Decodable {
         let account: String
         let chat: String

@@ -35,9 +35,9 @@ Result: `{"accounts": ["15551234567", …]}` — or, from the XPC service when i
 | `mark_read` | `{account, chat, messages: [{id, sender}]}` | `{}` |
 | `download` | `{account, raw, path}` | `{path, size}` |
 | `contacts` | `{account}` | `[{jid, phone?, firstName?, fullName?, pushName?, businessName?}]` |
-| `groups` | `{account}` | `[{jid, name, topic?, created?, owner?, isAnnounce, isLocked, participantCount}]` |
+| `groups` | `{account, participants?}` | `[{jid, name, topic?, created?, owner?, isAnnounce, isLocked, participantCount}]`, plus `participants` as in `group_info` when asked for |
 | `group_info` | `{account, jid}` | as `groups`, plus `participants: [{jid, phone?, lid?, isAdmin, isSuperAdmin, displayName?}]` |
-| `resolve` | `{account, phones}` | `[{query, jid, isOnWhatsApp}]` |
+| `resolve` | `{account, phones}` | `[{query, jid, phone?, isOnWhatsApp}]` — `jid` may be a LID; `phone` is the number's JID |
 | `phones_for_lids` | `{account, lids}` | `[{lid, phone}]` — only the LIDs whatsmeow has a phone number for; read from its store, nothing sent |
 
 Notes:
@@ -77,6 +77,7 @@ Each is a JSON object with a `type`.
 | `pair_failed` | `session, reason, message` |
 | `messages` | `account, source` (`live`, `history`, `sent`), `messages` |
 | `chats` | `account, chats: [{jid, name?, isGroup, unreadCount?, archived?}]` |
+| `group_members` | `account, group, complete, joined, left` — participants as in `group_info`. `complete`: `joined` is everyone; otherwise what changed |
 | `receipt` | `account, chat, ids, receiptType` (`""` delivered, `read`, `played`, `read-self`, `played-self`), `fromMe, timestamp` |
 | `contacts_changed` | `account` |
 | `history_progress` | `account, syncType, progress` (0–100) |

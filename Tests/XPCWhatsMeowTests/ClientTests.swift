@@ -177,6 +177,13 @@ struct EventTests {
                 == .chats(account: "1", chats: [WhatsMeowChat(jid: "g@g.us", name: "Team", isGroup: true, unreadCount: 3)]))
         #expect(try event(#"{"type":"receipt","account":"1","chat":"c","ids":null,"receiptType":"read","fromMe":false,"timestamp":1}"#)
                 == .receipt(account: "1", chat: "c", ids: [], receiptType: "read", fromMe: false))
+        guard case .groupMembers("1", "g@g.us", false, let joined, let left) = try event("""
+            {"type":"group_members","account":"1","group":"g@g.us","complete":false,"left":[],
+            "joined":[{"jid":"2@s.whatsapp.net","phone":"+2","lid":"9@lid","isAdmin":false,"isSuperAdmin":false}]}
+            """) else { Issue.record("wrong case"); return }
+        #expect(joined.first?.jid == "2@s.whatsapp.net")
+        #expect(joined.first?.lid == "9@lid")
+        #expect(left.isEmpty)
         #expect(try event(#"{"type":"contacts_changed","account":"1"}"#) == .contactsChanged(account: "1"))
         #expect(try event(#"{"type":"log","level":"warning","module":"m","message":"x"}"#) == .log(level: "warning", module: "m", message: "x"))
         #expect(try event(#"{"type":"from_the_future"}"#) == .unknown("from_the_future"))

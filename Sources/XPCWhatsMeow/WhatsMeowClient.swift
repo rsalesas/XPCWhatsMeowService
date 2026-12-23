@@ -189,9 +189,11 @@ public final class WhatsMeowClient: @unchecked Sendable {
         try await call("contacts", ["account": account])
     }
 
-    /// Every group the account is in, without participants.
-    public func groups(account: String) async throws -> [WhatsMeowGroup] {
-        try await call("groups", ["account": account])
+    /// Every group the account is in; with `participants`, who is in each. Either way it is one
+    /// request to WhatsApp.
+    public func groups(account: String, participants: Bool = false) async throws -> [WhatsMeowGroup] {
+        struct Args: Encodable { let account: String; let participants: Bool }
+        return try await call("groups", Args(account: account, participants: participants))
     }
 
     /// One group, with participants, fresh from WhatsApp.

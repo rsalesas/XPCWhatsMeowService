@@ -78,7 +78,12 @@ func (b *bridge) resolve(args resolveArgs) (any, error) {
 	}
 	out := []map[string]any{}
 	for _, r := range found {
-		out = append(out, map[string]any{"query": r.Query, "jid": r.JID.String(), "isOnWhatsApp": r.IsIn})
+		entry := map[string]any{"query": r.Query, "jid": r.JID.String(), "isOnWhatsApp": r.IsIn}
+		// The lookup is LID-addressed, so jid may be a LID; the number's own JID goes beside it.
+		if !r.PhoneNumber.IsEmpty() {
+			entry["phone"] = r.PhoneNumber.ToNonAD().String()
+		}
+		out = append(out, entry)
 	}
 	return out, nil
 }
@@ -493,7 +498,33 @@ type groupEntry struct {
 	Participants     []participant `json:"participants,omitempty"`
 }
 
-func describeGroup(g *types.GroupInfo, withParticipants bool) groupEntry {
+// describeParticipant names a member by phone number where one is known: WhatsApp's own answer
+// first, then whatsmeow's LID map. A member known only by LID keeps it as jid.
+func describeParticipant(p types.GroupParticipant, phoneFor func(types.JID) types.JID) participant {
+	jid, phone, lid := p.JID.ToNonAD(), p.PhoneNumber.ToNonAD(), p.LID.ToNonAD()
+	if lid.IsEmpty() && jid.Server == types.HiddenUserServer {
+		lid = jid
+	}
+	if phone.IsEmpty() && jid.Server == types.DefaultUserServer {
+		phone = jid
+	}
+	if phone.IsEmpty() && !lid.IsEmpty() {
+		if known := phoneFor(lid); known.Server == types.DefaultUserServer {
+			phone = known
+		}
+	}
+	out := participant{JID: jid.String(), IsAdmin: p.IsAdmin, IsSuperAdmin: p.IsSuperAdmin, DisplayName: p.DisplayName}
+	if !phone.IsEmpty() {
+		out.JID = phone.String()
+		out.Phone = "+" + phone.User
+	}
+	if !lid.IsEmpty() {
+		out.LID = lid.String()
+	}
+	return out
+}
+
+func describeGroup(g *types.GroupInfo, withParticipants bool, phoneFor func(types.JID) types.JID) groupEntry {
 	entry := groupEntry{
 		JID: g.JID.String(), Name: g.Name, Topic: g.Topic,
 		IsAnnounce: g.IsAnnounce, IsLocked: g.IsLocked,
@@ -509,24 +540,19 @@ func describeGroup(g *types.GroupInfo, withParticipants bool) groupEntry {
 	}
 	if withParticipants {
 		for _, p := range g.Participants {
-			jid := p.JID
-			if !p.PhoneNumber.IsEmpty() {
-				jid = p.PhoneNumber
-			}
-			out := participant{JID: jid.String(), IsAdmin: p.IsAdmin, IsSuperAdmin: p.IsSuperAdmin, DisplayName: p.DisplayName}
-			if !p.PhoneNumber.IsEmpty() {
-				out.Phone = "+" + p.PhoneNumber.User
-			}
-			if !p.LID.IsEmpty() {
-				out.LID = p.LID.String()
-			}
-			entry.Participants = append(entry.Participants, out)
+			entry.Participants = append(entry.Participants, describeParticipant(p, phoneFor))
 		}
 	}
 	return entry
 }
 
-func (b *bridge) groups(args accountArgs) (any, error) {
+type groupsArgs struct {
+	Account string `json:"account"`
+	// Participants asks for every group's members too. WhatsApp sends them either way.
+	Participants bool `json:"participants"`
+}
+
+func (b *bridge) groups(args groupsArgs) (any, error) {
 	acct, err := b.connected(args.Account)
 	if err != nil {
 		return nil, err
@@ -539,7 +565,7 @@ func (b *bridge) groups(args accountArgs) (any, error) {
 	}
 	out := make([]groupEntry, 0, len(groups))
 	for _, g := range groups {
-		out = append(out, describeGroup(g, false))
+		out = append(out, describeGroup(g, args.Participants, acct.phoneFor(ctx)))
 	}
 	return out, nil
 }
@@ -564,7 +590,7 @@ func (b *bridge) groupInfo(args groupInfoArgs) (any, error) {
 	if err != nil {
 		return nil, fail("request_failed", "could not read the group: %v", err)
 	}
-	return describeGroup(info, true), nil
+	return describeGroup(info, true, acct.phoneFor(ctx)), nil
 }
 
 // MARK: - Small helpers
